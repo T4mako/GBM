@@ -75,6 +75,11 @@ def process_data():
     logger.info("Step 4: Reading and merging gene-level absolute data...")
     lgg_gene_path = base_dir / "TCGA-LGG.gene-level_absolute.tsv"
     gbm_gene_path = base_dir / "TCGA-GBM.gene-level_absolute.tsv"
+
+    # lgg_gene = pd.read_csv(lgg_gene_path, sep="\t")
+    # print(f"LGG gene shape: {lgg_gene.shape}")
+    # gbm_gene = pd.read_csv(gbm_gene_path, sep="\t")
+    # print(f"GBM gene shape: {gbm_gene.shape}")
     
     if not lgg_gene_path.exists() or not gbm_gene_path.exists():
         logger.error(f"Gene-level files missing")
@@ -103,42 +108,53 @@ def process_data():
     
     logger.info("Reading LGG gene data (only relevant columns)...")
     lgg_gene = pd.read_csv(lgg_gene_path, sep="\t", usecols=lgg_usecols)
+    print(f"LGG gene shape: {lgg_gene.shape}")
     
     logger.info("Reading GBM gene data (only relevant columns)...")
     gbm_gene = pd.read_csv(gbm_gene_path, sep="\t", usecols=gbm_usecols)
+    print(f"GBM gene shape: {gbm_gene.shape}")
     
     # 合并基因数据
     logger.info("Merging gene data...")
     gene_merged = pd.merge(lgg_gene, gbm_gene, on=['Ensembl_ID', 'GeneSymbol'], how='outer')
     del lgg_gene, gbm_gene
     gc.collect()
+
+    print(f"Gene merged shape: {gene_merged.shape}")
+
+    # 只筛选GeneSymbol有值的行
+    gene_merged = gene_merged.dropna(subset=['GeneSymbol']).drop(columns=['Ensembl_ID'])
+    print(f"Encoding genes merged shape after dropping NaN GeneSymbol: {gene_merged.shape}")
+
     
-    # 创建组合ID列
-    gene_merged['Ensembl_ID_GeneSymbol'] = gene_merged['Ensembl_ID'] + '/' + gene_merged['GeneSymbol']
-    gene_merged = gene_merged.drop(columns=['Ensembl_ID', 'GeneSymbol'])
+    # # 创建组合ID列
+    # gene_merged['Ensembl_ID_GeneSymbol'] = gene_merged['Ensembl_ID'] + '/' + gene_merged['GeneSymbol']
+    # gene_merged = gene_merged.drop(columns=['Ensembl_ID', 'GeneSymbol'])
     
     # 将数值列转换为 float32 节省内存
-    logger.info("Converting to float32 to save memory...")
-    sample_columns = [c for c in gene_merged.columns if c != 'Ensembl_ID_GeneSymbol']
-    for col in sample_columns:
-        if gene_merged[col].dtype == 'float64':
-            gene_merged[col] = gene_merged[col].astype('float32')
+    # logger.info("Converting to float32 to save memory...")
+    # sample_columns = [c for c in gene_merged.columns if c != 'Ensembl_ID_GeneSymbol']
+    # for col in sample_columns:
+    #     if gene_merged[col].dtype == 'float64':
+    #         gene_merged[col] = gene_merged[col].astype('float32')
     
-    logger.info(f"Gene merged shape: {gene_merged.shape}")
     
-    # 将 Ensembl_ID_GeneSymbol 列移到最前面
-    cols = ['Ensembl_ID_GeneSymbol'] + sample_columns
-    gene_merged = gene_merged[cols]
+    # # 将 Ensembl_ID_GeneSymbol 列移到最前面
+    # cols = ['Ensembl_ID_GeneSymbol'] + sample_columns
+    # gene_merged = gene_merged[cols]
 
     # 转置 gene 数据并保存
-    gene_transposed_path = base_dir / "gene_merged.csv"
+    gene_transposed_path = base_dir / "encoding_genes_merged.csv"
     logger.info("Transposing gene data...")
-    gene_transposed = gene_merged.set_index('Ensembl_ID_GeneSymbol').T
+    # gene_transposed = gene_merged.set_index('Ensembl_ID_GeneSymbol').T
+    gene_transposed = gene_merged.set_index('GeneSymbol').T
     gene_transposed.index.name = 'sample'
     gene_transposed.reset_index(inplace=True)
 
+    print(f"Transposed gene shape: {gene_transposed.shape}")
+
     
-    logger.info(f"Transposed gene shape: {gene_transposed.shape}")
+    # logger.info(f"Transposed gene shape: {gene_transposed.shape}")
     gene_transposed.to_csv(gene_transposed_path, sep="\t", index=False)
     logger.info(f"Transposed gene data saved to {gene_transposed_path}")
 
