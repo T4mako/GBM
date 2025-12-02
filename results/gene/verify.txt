@@ -1,0 +1,5 @@
+[PCA_KMeans] Top 5 Genes (Random Forest): ['RNA5SP407', 'GABARAPL2', 'RNU7-24P', 'ANKRD26P1', 'PCMTD1P2']
+[PCA_KMeans] Lasso (L1) Classification Accuracy: 0.9799 (+/- 0.0255)
+[PCA_KMeans] Top 5 Genes (Lasso/Logistic): ['CPNE4', 'RNU6-883P', 'GUCY2GP', 'GARIN3P1', 'NOP56P2']
+[PCA_KMeans] SVM Classification Accuracy: 1.0000 (+/- 0.0000)
+[PCA_KMeans] Top 5 Genes (SVM): ['LOC124900891', 'RNU6-145P', 'CCDC158', 'RPL36AP18', 'Y_RNA.283']

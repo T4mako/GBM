@@ -282,7 +282,7 @@ if __name__ == "__main__":
     df = gene_distribution.data_preprocess()
     
     # 只运行 PCA + KMeans 并分析特征
-    gene_distribution.run_pca_kmeans(df, n_clusters=2)
+    gene_distribution.run_pca_kmeans(df, n_clusters=2,n_components=50)
     
     # 如果想运行其他方法，可以取消注释：
     # gene_distribution.run_nmf(df, n_clusters=3)
