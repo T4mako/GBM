@@ -58,34 +58,19 @@ class ChromDistribution:
         return df
 
     # 绘制染色体热图
-    def plot_chrom_heatmap(self, chrom_df, title='CNV Heatmap', filename='cnv_heatmap.png', sort_chrom=None, vmin=-2, vmax=2, bin_size=2000000):
-        """
-        Generate a comprehensive CNV heatmap across all chromosomes with Log2 transformation.
-        Uses genomic binning to display segment-level data.
-        
-        Args:
-            sort_chrom (list): List of chromosomes to sort samples by (e.g., ['chr7', 'chr10']). 
-                               Sorting is based on the mean Log2 value of the original segments in these chromosomes.
-                               Default is None (no sorting).
-            vmin, vmax (float): Heatmap color range.
-            bin_size (int): Size of genomic bins in base pairs.
-        """
-        import re
+    def plot_chrom_heatmap(self, chrom_df, title='CNV Heatmap', filename='cnv_heatmap.png', 
+                       sort_chrom=None, vmin=-2, vmax=2, bin_size=2000000):
+        import re   
         print("Generating Heatmap...")
         
         # 1. Preprocessing
-        # Filter valid values
         chrom_df = chrom_df[chrom_df['value'] > 0].copy()
-        # Log2 transform
         chrom_df['value_log2'] = np.log2(chrom_df['value'] / 2)
         
         # 2. Setup Binning
-        # Define Bin Size
         BIN_SIZE = bin_size
-        
         samples = chrom_df['sample'].unique()
         
-        # Sort Chromosomes naturally
         def natural_sort_key(s):
             return [int(text) if text.isdigit() else text.lower()
                     for text in re.split('([0-9]+)', str(s))]
@@ -93,14 +78,13 @@ class ChromDistribution:
         chroms = sorted(chrom_df['Chrom'].unique(), key=natural_sort_key)
         
         heatmap_dfs = []
-        chrom_boundaries = [] # To store tick positions
+        chrom_boundaries = []
         current_pos = 0
         
-        print(f"Binning data (Bin Size: {BIN_SIZE/1e6} MB)...")
-        
-        # Map sample names to indices for fast matrix filling
         sample_to_idx = {s: i for i, s in enumerate(samples)}
         n_samples = len(samples)
+        
+        print(f"Binning data (Bin Size: {BIN_SIZE/1e6} MB)...")
         
         for chrom in chroms:
             cdf = chrom_df[chrom_df['Chrom'] == chrom]
@@ -110,107 +94,108 @@ class ChromDistribution:
             max_end = cdf['End'].max()
             n_bins = int(np.ceil(max_end / BIN_SIZE))
             
-            # Initialize matrix for this chromosome: (Samples x Bins)
-            # Fill with 0 (neutral/white) initially
-            chrom_matrix = np.zeros((n_samples, n_bins))
+            # ✅ 使用 NaN 初始化
+            chrom_matrix = np.full((n_samples, n_bins), np.nan)
+            chrom_weights = np.zeros((n_samples, n_bins))
             
-            # Fill matrix
-            # We iterate over segments.
-            # Optimization: Use numpy array for iteration
-            data_arr = cdf[['sample', 'Start', 'End', 'value_log2']].values
-            
-            for row in data_arr:
-                s_name = row[0]
-                if s_name not in sample_to_idx: continue
+            # ✅ 分开提取避免类型问题
+            for row in cdf.itertuples():
+                s_name = row.sample
+                if s_name not in sample_to_idx: 
+                    continue
                 
                 s_idx = sample_to_idx[s_name]
-                start_pos = row[1]
-                end_pos = row[2]
-                val = row[3]
+                start_pos = float(row.Start)
+                end_pos = float(row.End)
+                val = float(row.value_log2)
+                segment_length = end_pos - start_pos
                 
-                # Map to bins
-                # Clip to ensure we don't exceed n_bins (though max_end should cover it)
-                start_bin = int(start_pos // BIN_SIZE)
-                end_bin = int(end_pos // BIN_SIZE)
+                # ✅ 完整边界检查
+                start_bin = max(0, int(start_pos // BIN_SIZE))
+                end_bin = min(int(end_pos // BIN_SIZE), n_bins - 1)
                 
-                # Clamp end_bin
-                end_bin = min(end_bin, n_bins - 1)
-                
-                # Fill
                 if start_bin <= end_bin:
-                    chrom_matrix[s_idx, start_bin:end_bin+1] = val
+                    # ✅ 加权累加
+                    for b in range(start_bin, end_bin + 1):
+                        if np.isnan(chrom_matrix[s_idx, b]):
+                            chrom_matrix[s_idx, b] = 0
+                        chrom_matrix[s_idx, b] += val * segment_length
+                        chrom_weights[s_idx, b] += segment_length
             
-            # Store result
-            # Use integer columns temporarily
+            # ✅ 计算加权平均
+            with np.errstate(divide='ignore', invalid='ignore'):
+                mask = chrom_weights > 0
+                chrom_matrix[mask] = chrom_matrix[mask] / chrom_weights[mask]
+            
             chrom_cols = [f"{chrom}_{i}" for i in range(n_bins)]
             hdf = pd.DataFrame(chrom_matrix, index=samples, columns=chrom_cols)
             heatmap_dfs.append(hdf)
             
-            # Record boundary for plotting
-            chrom_boundaries.append((chrom, current_pos + n_bins // 2)) # Label at center
+            chrom_boundaries.append((chrom, current_pos + n_bins // 2))
             current_pos += n_bins
 
         if not heatmap_dfs:
             print("No data to plot.")
             return
 
-        # Concatenate all chromosomes
         full_heatmap = pd.concat(heatmap_dfs, axis=1)
         print(f"Heatmap matrix shape: {full_heatmap.shape}")
 
-        # 3. Sort Samples
+        # ✅ 缺失值填充为 0
+        full_heatmap = full_heatmap.fillna(0)
+
+        # ✅ 检索每个染色体的 min 和 max value
+        print("Chromosome Statistics (Min/Max values & Length):")
+        for chrom in chroms:
+            # 筛选当前染色体的列
+            chrom_cols = [c for c in full_heatmap.columns if c.startswith(f"{chrom}_")]
+            if chrom_cols:
+                c_min = full_heatmap[chrom_cols].min().min()
+                c_max = full_heatmap[chrom_cols].max().max()
+                # Calculate genomic length covered (approximate based on bin count)
+                n_bins_chrom = len(chrom_cols)
+                chrom_len_mb = (n_bins_chrom * BIN_SIZE) / 1e6
+                print(f"  Chrom {chrom}: Value Range [{c_min:.4f}, {c_max:.4f}], Length ~{chrom_len_mb:.1f} MB (Aligned 0-{n_bins_chrom} bins)")
+
+
+        # 3. Sort Samples (保持原逻辑)
         if sort_chrom:
             print(f"Sorting samples by mean value of: {sort_chrom}")
-            # Filter for sort chromosomes in original data
             valid_chroms = [c for c in sort_chrom if c in chrom_df['Chrom'].unique()]
             
             if valid_chroms:
                 sort_df = chrom_df[chrom_df['Chrom'].isin(valid_chroms)]
-                # Calculate mean per sample
                 sample_means = sort_df.groupby('sample')['value_log2'].mean()
-                
-                # Reindex to match heatmap samples and sort
-                # Fill missing samples with lowest value (or 0) to put them at start/end
                 sample_means = sample_means.reindex(full_heatmap.index).fillna(0)
                 sorted_samples = sample_means.sort_values().index
                 full_heatmap = full_heatmap.loc[sorted_samples]
-            else:
-                print(f"Warning: None of the sort chromosomes {sort_chrom} found in data.")
-        else:
-            print("No sorting requested (default order).")
 
-
-        # 打印第一个病人的数据
-        print(f"First sample data:\n{full_heatmap.index[0]}:\n{full_heatmap.loc[full_heatmap.index[0]]}")
-        
         # 4. Plotting
         plt.figure(figsize=(15, 10))
         
-        # Use 'bwr' (Blue-White-Red)
         ax = sns.heatmap(full_heatmap, cmap='bwr', center=0, vmin=vmin, vmax=vmax,
                     cbar_kws={'label': 'Log2(CNV Value)'},
-                    xticklabels=False, yticklabels=False) # Hide x and y ticks
+                    xticklabels=False, yticklabels=False)
         
         plt.title(title)
         plt.xlabel('Chromosome')
         plt.ylabel('Sample')
         
-        # Add Custom X-axis labels (Chromosomes)
         ax.set_xticks([x[1] for x in chrom_boundaries])
         ax.set_xticklabels([x[0] for x in chrom_boundaries], rotation=45, ha='right')
         
-        # Add vertical lines between chromosomes
+        # ✅ 不画最后一条分隔线
         cum_bins = 0
-        for hdf in heatmap_dfs:
+        for i, hdf in enumerate(heatmap_dfs):
             cum_bins += hdf.shape[1]
-            plt.axvline(cum_bins, color='black', linewidth=0.5, alpha=0.3)
+            if i < len(heatmap_dfs) - 1:
+                plt.axvline(cum_bins, color='black', linewidth=0.5, alpha=0.3)
 
         plt.tight_layout()
         save_path = os.path.join(self.output_dir, filename)
         plt.savefig(save_path, dpi=300)
         plt.close()
         print(f"Heatmap saved to {save_path}")
-        
     
     # 计算每个病人的 23 条染色体的平均值
     def chrom_avg(self, df):
@@ -609,4 +594,4 @@ if __name__ == "__main__":
     #     cd.perform_agglomerative(final_data_log, n_clusters=2)
     #     cd.perform_spectral(final_data_log, n_clusters=2)
     
-    cd.plot_chrom_heatmap(df, 'Global CNV Heatmap', 'cnv_heatmap_order_by_chr16_17.png', bin_size=2000000,sort_chrom=['chr16', 'chr17'])
+    cd.plot_chrom_heatmap(df, 'Global CNV Heatmap', 'cnv_heatmap_order_by_chr_19_20.png', bin_size=2000000,sort_chrom=['chr19', 'chr20'])

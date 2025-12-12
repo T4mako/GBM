@@ -15376,7 +15376,7 @@ TCGA-19-1787,48,glioblastoma,G4,WT (maf),Gain chr 7 & loss chr 10,unknown,unknow
 TCGA-19-1787,48,glioblastoma,G4,WT (maf),Gain chr 7 & loss chr 10,unknown,unknown,1,0,0,non-codel,WT,Methylated,4.1,"Glioblastoma, IDH-wildtype. Grade 4.",TCGA-19-1787-01B,chr12,39344618,133201603,5
 TCGA-19-1787,48,glioblastoma,G4,WT (maf),Gain chr 7 & loss chr 10,unknown,unknown,1,0,0,non-codel,WT,Methylated,4.1,"Glioblastoma, IDH-wildtype. Grade 4.",TCGA-19-1787-01B,chr13,18452809,89367648,4
 TCGA-19-1787,48,glioblastoma,G4,WT (maf),Gain chr 7 & loss chr 10,unknown,unknown,1,0,0,non-codel,WT,Methylated,4.1,"Glioblastoma, IDH-wildtype. Grade 4.",TCGA-19-1787-01B,chr13,89369447,114342922,7
-TCGA-19-1787,48,glioblastoma,G4,WT (maf),Gain chr 7 & loss chr 10,unknown,unknown,1,0,0,non-codel,WT,Methylated,4.1,"Glioblastoma, IDH-wildtype. Grade 4.",TCGA-19-1787-01B,chr14,18225647,45941697,4
+TCGA-19-1787,48,glioblastoma,G4,WT (maf),Gain chr 7 & loss chr 10,unknown,unknown,1,0,0,non-codel,WT,Methylated,4.1,"Glioblastoma, IDH-wildtype. Grade 4.",TCGA-19-1787-01B,chr14,18225647,45941697,ÔÚ¡¤
 TCGA-19-1787,48,glioblastoma,G4,WT (maf),Gain chr 7 & loss chr 10,unknown,unknown,1,0,0,non-codel,WT,Methylated,4.1,"Glioblastoma, IDH-wildtype. Grade 4.",TCGA-19-1787-01B,chr14,45942161,45969698,16
 TCGA-19-1787,48,glioblastoma,G4,WT (maf),Gain chr 7 & loss chr 10,unknown,unknown,1,0,0,non-codel,WT,Methylated,4.1,"Glioblastoma, IDH-wildtype. Grade 4.",TCGA-19-1787-01B,chr14,45977759,106877229,4
 TCGA-19-1787,48,glioblastoma,G4,WT (maf),Gain chr 7 & loss chr 10,unknown,unknown,1,0,0,non-codel,WT,Methylated,4.1,"Glioblastoma, IDH-wildtype. Grade 4.",TCGA-19-1787-01B,chr15,19811075,101928837,4
